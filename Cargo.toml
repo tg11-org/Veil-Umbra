@@ -1,6 +1,6 @@
 [package]
 name = "veil-umbra"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Umbra: a standalone, privacy-oriented DNS service for the Veil suite"
 repository = "https://github.com/tg11-org/Veil-Umbra"

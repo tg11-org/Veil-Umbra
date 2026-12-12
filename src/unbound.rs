@@ -108,6 +108,9 @@ fn render_server(out: &mut String, config: &Config) -> Result<()> {
     // Aggregate counters only. They never include names or addresses.
     out.push_str("  extended-statistics: yes\n  num-threads: 1\n");
 
+    // Lets Umbra start before an interface has its address, such as the tunnel
+    // interface of Relay.
+    out.push_str("  ip-freebind: yes\n");
     for address in listen.dns.iter().chain(&listen.dot).chain(&listen.doh) {
         writeln!(out, "  interface: {}@{}", address.ip(), address.port())?;
     }
@@ -133,7 +136,7 @@ fn render_server(out: &mut String, config: &Config) -> Result<()> {
         "  qname-minimisation: yes\n  aggressive-nsec: yes\n\
          \x20 hide-identity: yes\n  hide-version: yes\n\
          \x20 harden-glue: yes\n  harden-dnssec-stripped: yes\n  harden-below-nxdomain: yes\n\
-         \x20 prefetch: no\n  serve-expired: no\n  ede: yes\n",
+         \x20 prefetch: no\n  serve-expired: no\n",
     );
     if resolver.dnssec {
         out.push_str("  module-config: \"validator iterator\"\n");

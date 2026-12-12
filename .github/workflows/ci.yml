@@ -38,8 +38,12 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, ubuntu-24.04-arm]
+        # Each has a different version of Unbound.
+        base: ["debian:bookworm-slim", "ubuntu:22.04", "ubuntu:24.04"]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    env:
+      BASE: ${{ matrix.base }}
     steps:
       - uses: actions/checkout@v7
         with:

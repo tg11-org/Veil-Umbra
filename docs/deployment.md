@@ -2,7 +2,7 @@
 
 These steps are for Debian 12 and Ubuntu 22.04 or later. There are no packages yet.
 
-> The systemd unit passes `systemd-analyze verify`, but has not been run on a production system yet. Try it on a test machine first.
+> The systemd unit was tested in Ubuntu 22.04 containers, but not on a production system yet. Try it on a test machine first.
 
 ## Install
 
@@ -64,6 +64,8 @@ An invalid file is rejected, and the service keeps its old settings. A reload cl
 ## Serve other devices
 
 Set `listen.dns` to the server's LAN address and `listen.allow_from` to the LAN's network. [examples/home-network.toml](../examples/home-network.toml) shows this. Do not open port 53 to the internet.
+
+For the clients of a [Relay](https://github.com/tg11-org/Veil-Relay/blob/main/docs/deployment.md) on the same server, use the gateway's addresses and network inside the tunnel.
 
 For DNS over TLS or HTTPS, the private key must be readable by the `veil-umbra` user and not by everyone.
 

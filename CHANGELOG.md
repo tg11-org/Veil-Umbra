@@ -2,6 +2,16 @@
 
 This project follows [Semantic Versioning](https://semver.org).
 
+## 0.1.1 (unreleased)
+
+### Fixed
+
+- Umbra did not start on Ubuntu 22.04, because its Unbound 1.13 does not know extended DNS errors (EDE). Umbra no longer turns them on. The integration tests now also run on Ubuntu 22.04 and 24.04.
+
+### Changed
+
+- Umbra can start before an interface has its address, such as the tunnel interface of Relay.
+
 ## 0.1.0 (unreleased)
 
 ### Added
