@@ -1,0 +1,18 @@
+# Send every query to DNS over TLS servers. If they cannot be reached or their
+# certificate does not match, queries fail. There is no plaintext fallback.
+#
+# The operator you choose can see your queries. The two below are examples,
+# not recommendations: Quad9 (its filtering service) and Cloudflare.
+
+schema_version = 1
+
+[resolver]
+mode = "encrypted-upstream"
+
+[[resolver.upstream]]
+address = "9.9.9.9:853"
+tls_name = "dns.quad9.net"
+
+[[resolver.upstream]]
+address = "1.1.1.1:853"
+tls_name = "cloudflare-dns.com"

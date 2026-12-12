@@ -1,0 +1,482 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Umbra configuration (umbra.toml), schema version 1",
+  "type": "object",
+  "properties": {
+    "cache": {
+      "$ref": "#/$defs/Cache",
+      "default": {
+        "enabled": true,
+        "max_memory_mib": 16,
+        "max_negative_ttl": 3600,
+        "max_ttl": 86400
+      }
+    },
+    "forward": {
+      "description": "Zones sent to specific servers instead of the default resolver.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Forward"
+      }
+    },
+    "listen": {
+      "$ref": "#/$defs/Listen",
+      "default": {
+        "allow_from": [],
+        "allow_public_recursion": false,
+        "dns": [
+          "127.0.0.1:53",
+          "[::1]:53"
+        ],
+        "doh": [],
+        "dot": [],
+        "tls_cert": null,
+        "tls_key": null
+      }
+    },
+    "logging": {
+      "$ref": "#/$defs/Logging",
+      "default": {
+        "queries": false
+      }
+    },
+    "policy": {
+      "$ref": "#/$defs/Policy",
+      "default": {
+        "allow": [],
+        "block": [],
+        "filtering": false,
+        "list": []
+      }
+    },
+    "private_zone": {
+      "description": "Zones answered only from this file. Unknown names return NXDOMAIN and\nare never sent to any other server.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/PrivateZone"
+      }
+    },
+    "record": {
+      "description": "Local DNS records. They take precedence over every other rule.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Record"
+      }
+    },
+    "resolver": {
+      "$ref": "#/$defs/Resolver",
+      "default": {
+        "ca_bundle": "/etc/ssl/certs/ca-certificates.crt",
+        "dnssec": true,
+        "ipv6": true,
+        "mode": "recursive",
+        "rebind_protection": false,
+        "root_hints": null,
+        "trust_anchor": "/usr/share/dns/root.key",
+        "upstream": []
+      }
+    },
+    "schema_version": {
+      "description": "Must be 1.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "service": {
+      "$ref": "#/$defs/Service",
+      "default": {
+        "runtime_dir": "/run/veil-umbra",
+        "state_dir": "/var/lib/veil-umbra",
+        "unbound_dir": null
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema_version"
+  ],
+  "$defs": {
+    "Cache": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": true
+        },
+        "max_memory_mib": {
+          "description": "Upper bound for the message and record caches together.",
+          "type": "integer",
+          "format": "uint32",
+          "default": 16,
+          "minimum": 0
+        },
+        "max_negative_ttl": {
+          "description": "Longest time, in seconds, a negative answer is kept.",
+          "type": "integer",
+          "format": "uint32",
+          "default": 3600,
+          "minimum": 0
+        },
+        "max_ttl": {
+          "description": "Longest time, in seconds, a record is kept, whatever its TTL says.",
+          "type": "integer",
+          "format": "uint32",
+          "default": 86400,
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "Forward": {
+      "type": "object",
+      "properties": {
+        "allow_plaintext": {
+          "description": "Required to use servers without `tls_name`. Those queries are readable on the network.",
+          "type": "boolean",
+          "default": false
+        },
+        "dnssec": {
+          "description": "Set to false for internal zones that are unsigned and absent from public DNS.",
+          "type": "boolean",
+          "default": true
+        },
+        "servers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ForwardServer"
+          }
+        },
+        "zone": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "zone",
+        "servers"
+      ]
+    },
+    "ForwardServer": {
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "string"
+        },
+        "tls_name": {
+          "description": "Use DNS over TLS and require a certificate for this name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "address"
+      ]
+    },
+    "ListAction": {
+      "type": "string",
+      "enum": [
+        "allow",
+        "block"
+      ]
+    },
+    "Listen": {
+      "type": "object",
+      "properties": {
+        "allow_from": {
+          "description": "Client networks allowed to query. Loopback is always allowed.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "allow_public_recursion": {
+          "description": "Required before `allow_from` may contain public address space.",
+          "type": "boolean",
+          "default": false
+        },
+        "dns": {
+          "description": "UDP and TCP DNS listeners, as `address:port`.",
+          "type": "array",
+          "default": [
+            "127.0.0.1:53",
+            "[::1]:53"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "doh": {
+          "description": "DNS over HTTPS listeners, served at `/dns-query`. All must use the same port.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "dot": {
+          "description": "DNS over TLS listeners. All must use the same port.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "tls_cert": {
+          "description": "PEM certificate chain for DoT and DoH.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "tls_key": {
+          "description": "PEM private key for DoT and DoH.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false
+    },
+    "Logging": {
+      "type": "object",
+      "properties": {
+        "queries": {
+          "description": "Log every query name, type and client address. Off by default.",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "Mode": {
+      "oneOf": [
+        {
+          "description": "Resolve from the DNS root. Queries to authoritative servers are\nplaintext, because those servers generally do not offer encrypted DNS.",
+          "type": "string",
+          "const": "recursive"
+        },
+        {
+          "description": "Send every query to the configured DNS over TLS upstreams.",
+          "type": "string",
+          "const": "encrypted-upstream"
+        }
+      ]
+    },
+    "Policy": {
+      "type": "object",
+      "properties": {
+        "allow": {
+          "description": "Names, with their subdomains, that are never blocked.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "block": {
+          "description": "Names, with their subdomains, that return NXDOMAIN.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          }
+        },
+        "filtering": {
+          "description": "Master switch for block rules. Nothing is blocked while false.",
+          "type": "boolean",
+          "default": false
+        },
+        "list": {
+          "description": "Local list files: one domain per line, or hosts-file format.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/PolicyList"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "PolicyList": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/ListAction"
+        },
+        "name": {
+          "description": "Shown by `policy explain`, for example \"ads\" or \"malware\".",
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "path",
+        "action"
+      ]
+    },
+    "PrivateZone": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "record": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Record"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ]
+    },
+    "Record": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "ttl": {
+          "type": "integer",
+          "format": "uint32",
+          "default": 300,
+          "minimum": 0
+        },
+        "type": {
+          "$ref": "#/$defs/RecordType"
+        },
+        "value": {
+          "description": "Record data in zone-file form, for example \"10 mail.home.arpa\" for MX.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "type",
+        "value"
+      ]
+    },
+    "RecordType": {
+      "type": "string",
+      "enum": [
+        "A",
+        "AAAA",
+        "TXT",
+        "PTR",
+        "MX",
+        "SRV"
+      ]
+    },
+    "Resolver": {
+      "type": "object",
+      "properties": {
+        "ca_bundle": {
+          "description": "CA certificates used to verify TLS upstreams.",
+          "type": "string",
+          "default": "/etc/ssl/certs/ca-certificates.crt"
+        },
+        "dnssec": {
+          "description": "Validate DNSSEC signatures. Invalid answers become SERVFAIL.",
+          "type": "boolean",
+          "default": true
+        },
+        "ipv6": {
+          "description": "Use IPv6 for listening and for outgoing queries.",
+          "type": "boolean",
+          "default": true
+        },
+        "mode": {
+          "$ref": "#/$defs/Mode",
+          "default": "recursive"
+        },
+        "rebind_protection": {
+          "description": "Remove private addresses from public answers (DNS rebinding protection).",
+          "type": "boolean",
+          "default": false
+        },
+        "root_hints": {
+          "description": "Root hints file. Uses the hints built into Unbound when unset.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "trust_anchor": {
+          "description": "Root zone trust anchor, copied to `state_dir` on first start.",
+          "type": "string",
+          "default": "/usr/share/dns/root.key"
+        },
+        "upstream": {
+          "description": "DNS over TLS servers. Required in, and only valid in, `encrypted-upstream` mode.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Upstream"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "Service": {
+      "type": "object",
+      "properties": {
+        "runtime_dir": {
+          "description": "Generated resolver configuration and the local control socket.",
+          "type": "string",
+          "default": "/run/veil-umbra"
+        },
+        "state_dir": {
+          "description": "Persistent state: the DNSSEC root trust anchor.",
+          "type": "string",
+          "default": "/var/lib/veil-umbra"
+        },
+        "unbound_dir": {
+          "description": "Directory holding the Unbound programs. Searches PATH when unset.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false
+    },
+    "Upstream": {
+      "type": "object",
+      "properties": {
+        "address": {
+          "description": "Server address, as `address:port`. Usually port 853.",
+          "type": "string"
+        },
+        "tls_name": {
+          "description": "Name the server's TLS certificate must match.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "address",
+        "tls_name"
+      ]
+    }
+  }
+}

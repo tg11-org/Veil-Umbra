@@ -1,0 +1,28 @@
+# Umbra configuration. Install as /etc/veil-umbra/umbra.toml.
+# The values below are the defaults. Unknown keys are errors.
+# Full reference: docs/configuration.md
+
+schema_version = 1
+
+[listen]
+# Loopback only. Listening on any other address also needs allow_from.
+dns = ["127.0.0.1:53", "[::1]:53"]
+
+[resolver]
+# "recursive" resolves from the DNS root. Your ISP can read those queries,
+# unless Umbra's own traffic leaves through a tunnel.
+# "encrypted-upstream" sends every query to DNS over TLS servers you choose;
+# see examples/encrypted-upstream.toml.
+mode = "recursive"
+dnssec = true
+
+[cache]
+enabled = true
+max_memory_mib = 16
+
+[logging]
+queries = false
+
+[policy]
+# Nothing is blocked unless this is true.
+filtering = false

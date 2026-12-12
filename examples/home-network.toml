@@ -1,0 +1,36 @@
+# Serve a home network, with local names, a private zone and one exception to
+# a block rule. Replace the 192.168.1.x addresses with your own.
+
+schema_version = 1
+
+[listen]
+dns = ["127.0.0.1:53", "192.168.1.2:53"]
+allow_from = ["192.168.1.0/24"]
+
+[policy]
+filtering = true
+block = ["ads.example"]
+# An allow rule always beats a block rule.
+allow = ["needed.ads.example"]
+
+# List files are read from disk. Umbra never downloads lists itself.
+# [[policy.list]]
+# name = "malware"
+# path = "/etc/veil-umbra/lists/malware.txt"
+# action = "block"
+
+# Unknown names in a private zone return NXDOMAIN and never leave Umbra.
+[[private_zone]]
+name = "home.arpa"
+
+[[private_zone.record]]
+name = "nas.home.arpa"
+type = "A"
+value = "192.168.1.10"
+
+# Ask another DNS server about one zone.
+[[forward]]
+zone = "corp.example"
+servers = [{ address = "192.168.1.53:53" }]
+allow_plaintext = true
+dnssec = false
