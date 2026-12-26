@@ -24,6 +24,7 @@ Unbound cannot use DNS over HTTPS upstreams, so Umbra offers DNS over TLS upstre
 ## Decisions
 
 - **Allow beats block.** Unbound prefers the most specific zone. People expect an allow rule to work whatever a blocklist contains, so Umbra removes the block rules that lose.
+- **One view per group.** Device names are in an Unbound view for each group, so other clients cannot find out that a device exists. Everything outside the zone falls through to the common rules.
 - **Configuration injection.** Names, record data and paths are validated against narrow alphabets before they are written to the Unbound configuration.
 - **No query names in logs.** Unbound's higher log levels include names, so the level is fixed.
 - **Root is refused.** The service needs one privilege, binding to low ports, which the systemd unit grants.
