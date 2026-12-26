@@ -44,6 +44,24 @@ pub struct Config {
     /// Zones sent to specific servers instead of the default resolver.
     #[serde(default, rename = "forward")]
     pub forwards: Vec<Forward>,
+    /// Names for the clients of a gateway, such as phone.veil. Off when unset.
+    pub device_names: Option<DeviceNames>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DeviceNames {
+    /// The names end with this. Unknown names below it return NXDOMAIN and are
+    /// never sent to any other server.
+    #[serde(default = "default_device_zone")]
+    pub zone: String,
+    /// Written by Relay (`names.file` in relay.toml). Clients see only the
+    /// names of their own group.
+    pub file: PathBuf,
+}
+
+fn default_device_zone() -> String {
+    "veil".into()
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
@@ -486,6 +504,22 @@ impl Config {
             }
             ensure!(zones.insert(name.clone()), "zone {name} is defined twice");
         }
+        if let Some(devices) = &self.device_names {
+            let name = Domain::parse(&devices.zone).context("[device_names]")?;
+            ensure!(
+                devices.file.is_absolute(),
+                "[device_names] file must be an absolute path"
+            );
+            // Clients in a group would not see such a record.
+            for record in &self.records {
+                let owner = Domain::parse(&record.name)?;
+                ensure!(
+                    !owner.self_and_ancestors().any(|n| n == name.as_str()),
+                    "record {owner} is inside the zone {name} of [device_names]"
+                );
+            }
+            ensure!(zones.insert(name.clone()), "zone {name} is defined twice");
+        }
         Ok(())
     }
 }
@@ -622,6 +656,18 @@ mod tests {
     fn private_zone_records_stay_inside_the_zone() {
         let body = "[[private_zone]]\nname = \"home.arpa\"\n[[private_zone.record]]\nname = \"nas.other.arpa\"\ntype = \"A\"\nvalue = \"10.0.0.2\"";
         assert!(error(body).contains("outside"));
+    }
+
+    #[test]
+    fn device_names_have_a_zone_of_their_own() {
+        let names = "[device_names]\nfile = \"/run/names.json\"\n";
+        accepts(names);
+        assert!(error("[device_names]\nfile = \"names.json\"").contains("absolute"));
+        let zone = format!("{names}[[private_zone]]\nname = \"veil\"");
+        assert!(error(&zone).contains("twice"));
+        let record =
+            format!("{names}[[record]]\nname = \"x.veil\"\ntype = \"A\"\nvalue = \"10.0.0.1\"");
+        assert!(error(&record).contains("inside"));
     }
 
     #[test]

@@ -12,6 +12,17 @@
         "max_ttl": 86400
       }
     },
+    "device_names": {
+      "description": "Names for the clients of a gateway, such as phone.veil. Off when unset.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DeviceNames"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "forward": {
       "description": "Zones sent to specific servers instead of the default resolver.",
       "type": "array",
@@ -129,6 +140,24 @@
         }
       },
       "additionalProperties": false
+    },
+    "DeviceNames": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "description": "Written by Relay (`names.file` in relay.toml). Clients see only the\nnames of their own group.",
+          "type": "string"
+        },
+        "zone": {
+          "description": "The names end with this. Unknown names below it return NXDOMAIN and are\nnever sent to any other server.",
+          "type": "string",
+          "default": "veil"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "file"
+      ]
     },
     "Forward": {
       "type": "object",

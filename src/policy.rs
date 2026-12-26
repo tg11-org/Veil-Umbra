@@ -88,6 +88,9 @@ impl Rules {
         for zone in &config.private_zones {
             add(|r| &mut r.private, &zone.name, "private_zone")?;
         }
+        if let Some(devices) = &config.device_names {
+            add(|r| &mut r.private, &devices.zone, "device_names")?;
+        }
         for forward in &config.forwards {
             add(|r| &mut r.forward, &forward.zone, "forward")?;
         }

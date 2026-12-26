@@ -504,6 +504,98 @@ dnssec = false
         self.assertAnswer(query("ads.veiltest"), "192.0.2.12")
 
 
+class DeviceNames(UmbraTest):
+    """The clients are told apart by address, so each has a loopback address."""
+
+    file = WORK / "devices.json"
+    body = RECURSIVE + f"""
+[policy]
+filtering = true
+block = ["ads.veiltest"]
+[device_names]
+file = "{file}"
+"""
+    groups = [
+        {"networks": ["127.0.0.2/32", "127.0.0.3/32"],
+         "devices": [{"hostname": "phone", "addresses": ["127.0.0.2"]},
+                     {"hostname": "pc", "addresses": ["127.0.0.3"]}]},
+        {"networks": ["127.0.0.4/32"],
+         "devices": [{"hostname": "phone", "addresses": ["127.0.0.4"]}]},
+    ]
+
+    @classmethod
+    def names(cls, groups):
+        cls.file.write_text(json.dumps({"contract_version": 1, "groups": groups}))
+
+    @classmethod
+    def setUpClass(cls):
+        cls.names(cls.groups)
+        super().setUpClass()
+
+    def ask(self, client, name, *extra):
+        """Returns the status and the data of the answer."""
+        output = sh("kdig", "@127.0.0.1", "-p", str(PORT), "-b", client, "+timeout=3",
+                    "+retry=0", "+dnssec", *extra, name, check=False).stdout
+        status = re.search(r"status: (\w+)", output)
+        records = re.findall(r"^[^;\s]\S*\s+\d+\s+IN\s+(?:A|AAAA|PTR)\s+(\S+)", output, re.M)
+        return status and status.group(1), records
+
+    def test_each_group_sees_only_its_own_names(self):
+        self.assertEqual(self.ask("127.0.0.3", "phone.veil"), ("NOERROR", ["127.0.0.2"]))
+        self.assertEqual(self.ask("127.0.0.2", "PC.veil"), ("NOERROR", ["127.0.0.3"]))
+        self.assertEqual(self.ask("127.0.0.4", "phone.veil"), ("NOERROR", ["127.0.0.4"]))
+        self.assertEqual(self.ask("127.0.0.4", "pc.veil"), ("NXDOMAIN", []))
+        self.assertEqual(self.ask("127.0.0.2", "3.0.0.127.in-addr.arpa", "-t", "PTR"),
+                         ("NOERROR", ["pc.veil."]))
+        self.assertNotIn("pc.veil.", self.ask("127.0.0.4", "3.0.0.127.in-addr.arpa",
+                                              "-t", "PTR")[1])
+
+    def test_a_client_without_a_group_sees_no_names(self):
+        with Capture() as capture:
+            for client in ("127.0.0.1", "127.0.0.9"):
+                for name in ("phone.veil", "pc.veil", "veil", "other.veil"):
+                    self.assertIn(self.ask(client, name)[0], ("NXDOMAIN", "NOERROR"))
+                    self.assertEqual(self.ask(client, name)[1], [])
+            self.ask("127.0.0.2", "other.veil")
+        self.assertEqual(capture.plaintext, [], "names must not leave this server")
+
+    def test_everything_else_works_the_same_for_all(self):
+        for client in ("127.0.0.2", "127.0.0.4", "127.0.0.9"):
+            status, records = self.ask(client, "www.veiltest")
+            self.assertEqual((status, records), ("NOERROR", ["192.0.2.10"]), client)
+            self.assertEqual(self.ask(client, "www.bogus.veiltest")[0], "SERVFAIL")
+            self.assertEqual(self.ask(client, "ads.veiltest")[0], "NXDOMAIN", "still blocked")
+            self.assertEqual(self.ask(client, "missing.veiltest")[0], "NXDOMAIN")
+
+    def test_reload_follows_the_file(self):
+        self.addCleanup(lambda: (self.names(self.groups), cli("reload")))
+        self.names(self.groups[1:])
+        self.assertEqual(cli("reload")[0], 0)
+        self.assertEqual(self.ask("127.0.0.3", "phone.veil"), ("NXDOMAIN", []))
+        self.assertEqual(self.ask("127.0.0.3", "www.veiltest")[0], "NOERROR")
+        self.file.write_text("{damaged")
+        self.assertEqual(cli("reload")[0], 1)
+        self.assertEqual(self.ask("127.0.0.4", "phone.veil"), ("NOERROR", ["127.0.0.4"]))
+
+    def test_explain(self):
+        self.assertEqual(cli("policy", "explain", "phone.veil")[1]["source"], "device_names")
+
+
+class DeviceNamesFailure(unittest.TestCase):
+    def test_dns_starts_without_usable_names(self):
+        for text in (None, "{damaged", '{"contract_version": 9, "groups": []}'):
+            DeviceNames.file.unlink(missing_ok=True)
+            if text is not None:
+                DeviceNames.file.write_text(text)
+            umbra = Umbra(DeviceNames.body)
+            try:
+                self.assertEqual(query("www.veiltest")["status"], "NOERROR", text)
+                self.assertEqual(query("phone.veil")["status"], "NXDOMAIN", text)
+                self.assertEqual(cli("check")[0], 0 if text is None else 1)
+            finally:
+                umbra.stop()
+
+
 class EncryptedUpstream(UmbraTest):
     body = encrypted()
 

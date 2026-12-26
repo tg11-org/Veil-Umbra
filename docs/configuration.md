@@ -105,6 +105,20 @@ dnssec = false
 
 Give each server a `tls_name` to use DNS over TLS. Servers without one need `allow_plaintext = true`. Set `dnssec = false` only for internal zones that are not signed, because those answers fail validation otherwise.
 
+### Device names
+
+```toml
+[device_names]
+zone = "veil"
+file = "/run/veil-names/devices.json"
+```
+
+The clients of a [Relay](https://github.com/tg11-org/Veil-Relay) on the same server then find each other by name, such as `phone.veil`. Relay writes the file. `zone` is optional, and `veil` is the default.
+
+A client sees only the names of its own group, also in reverse lookups. For all others, names in the zone return NXDOMAIN, and those queries never leave Umbra. Everything else resolves the same for every client. The [deployment guide](deployment.md#device-names) has the setup.
+
+A missing file means that there are no names. A damaged file is an error in `check` and `reload`, but Umbra still starts, without the names.
+
 ### Names that Unbound answers itself
 
 Unbound answers special-use names such as `localhost`, `test`, `invalid`, `onion` and the reverse zones of private networks locally, as the DNS standards recommend. A private zone or a forward for such a name overrides this.

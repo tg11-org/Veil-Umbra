@@ -67,6 +67,29 @@ Set `listen.dns` to the server's LAN address and `listen.allow_from` to the LAN'
 
 For the clients of a [Relay](https://github.com/tg11-org/Veil-Relay/blob/main/docs/deployment.md) on the same server, use the gateway's addresses and network inside the tunnel.
 
+### Device names
+
+The clients of a Relay can find the devices of their group by name. This passes the names from Relay to Umbra:
+
+```
+sudo install -m 0644 packaging/tmpfiles/veil-names.conf /etc/tmpfiles.d/
+sudo systemd-tmpfiles --create veil-names.conf
+sudo install -m 0644 packaging/systemd/veil-umbra-names.* /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now veil-umbra-names.path
+```
+
+Add this to `umbra.toml`, and reload Umbra. Then set `names.file` in Relay to the same file:
+
+```
+[device_names]
+file = "/run/veil-names/devices.json"
+```
+
+Each change of a name or a group reloads Umbra, which clears the cache.
+
+To undo this, remove the setting from both files, reload both, and run `sudo systemctl disable --now veil-umbra-names.path`. An older version of Umbra or Relay refuses a file with these settings.
+
 For DNS over TLS or HTTPS, the private key must be readable by the `veil-umbra` user and not by everyone.
 
 ## Container

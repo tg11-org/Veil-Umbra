@@ -1,0 +1,10 @@
+[Unit]
+Description=Watch for changed device names (Veil)
+
+[Path]
+# Relay creates this file after each change. Unlike a watch for changes, this
+# also notices one that happens while the service is running.
+PathExists=/run/veil-names/changed
+
+[Install]
+WantedBy=multi-user.target

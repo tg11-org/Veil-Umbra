@@ -8,6 +8,7 @@ compile_error!("veil-umbra currently supports Linux only");
 
 mod client;
 mod config;
+mod devices;
 mod domain;
 mod policy;
 mod unbound;
@@ -23,6 +24,7 @@ use serde_json::{Value, json};
 
 use crate::client::{Answer, Transport};
 use crate::config::{Config, Mode};
+use crate::devices::Devices;
 use crate::domain::Domain;
 use crate::policy::Rules;
 
@@ -189,17 +191,25 @@ fn execute(cli: &Cli) -> Result<Report> {
     let config = Config::load(&cli.config)?;
     match &cli.command {
         Command::Version => unreachable!("handled above"),
-        Command::Run => match unbound::exec(&config, &Rules::build(&config)?)? {},
+        Command::Run => {
+            // Damaged names must not stop DNS for everyone. "check" and
+            // "reload" report them as an error.
+            let devices = Devices::load(&config).unwrap_or_else(|error| {
+                eprintln!("veil-umbra: starting without device names: {error:#}");
+                Devices::default()
+            });
+            match unbound::exec(&config, &Rules::build(&config)?, &devices)? {}
+        }
         Command::Check => check(cli, &config),
         Command::Render => {
-            let text = unbound::render(&config, &Rules::build(&config)?)?;
+            let text = unbound::render(&config, &Rules::build(&config)?, &Devices::load(&config)?)?;
             let data = json!({ "unbound_conf": text });
             Report::new(true, text, data)
         }
         Command::Reload => {
             // Check for a running service before replacing its configuration.
             unbound::control(&config, &["status"])?;
-            unbound::prepare(&config, &Rules::build(&config)?)?;
+            unbound::prepare(&config, &Rules::build(&config)?, &Devices::load(&config)?)?;
             unbound::control(&config, &["reload"])?;
             Report::new(true, "configuration reloaded", json!({ "reloaded": true }))
         }
@@ -242,17 +252,22 @@ fn execute(cli: &Cli) -> Result<Report> {
 
 fn check(cli: &Cli, config: &Config) -> Result<Report> {
     let rules = Rules::build(config)?;
-    unbound::render(config, &rules)?;
+    let devices = Devices::load(config)?;
+    unbound::render(config, &rules, &devices)?;
     let blocked = rules.block_rules();
     let notes = notes(config);
     let mut text = format!(
         "{} is valid ({blocked} block rules active)",
         cli.config.display()
     );
+    if config.device_names.is_some() {
+        text.push_str(&format!("\ndevice names: {}", devices.count()));
+    }
     for note in &notes {
         text.push_str(&format!("\nnote: {note}"));
     }
-    let data = json!({ "valid": true, "active_block_rules": blocked, "notes": notes });
+    let data = json!({ "valid": true, "active_block_rules": blocked,
+        "device_names": devices.count(), "notes": notes });
     Report::new(true, text, data)
 }
 

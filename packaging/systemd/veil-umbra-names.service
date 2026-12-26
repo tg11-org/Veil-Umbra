@@ -1,0 +1,17 @@
+[Unit]
+Description=Load changed device names into Umbra (Veil)
+After=veil-umbra.service
+# Many changes in a row are normal, and must not stop the watching.
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+# Several changes at once need only one reload, which clears the cache.
+ExecStart=/bin/sleep 1
+# Before the reload, so that a later change starts this again.
+ExecStart=/bin/rm -f /run/veil-names/changed
+# Does nothing if Umbra is not running.
+ExecStart=/bin/systemctl try-reload-or-restart veil-umbra.service
+# Umbra may still be starting.
+Restart=on-failure
+RestartSec=5
